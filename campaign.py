@@ -1,0 +1,120 @@
+"""Prepare and track independent Astra batches from a JSON plan."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import time
+from zipfile import ZipFile, ZIP_DEFLATED
+
+import batch
+
+BASE = Path(__file__).resolve().parent
+PUBLIC = {"batch.py", "campaign.py", "forge09.py"}
+END = {"completed", "failed", "expired", "cancelled"}
+
+
+def prepare(plan, root):
+    payloads = {}
+    for name, tasks in json.loads(plan.read_bytes()).items():
+        if not re.fullmatch("[0-9]{2,4}", name):
+            raise ValueError(name)
+        for task in tasks:
+            for file in task.pop("public_sources", []):
+                if file not in PUBLIC or (BASE / file).is_symlink():
+                    raise ValueError(file)
+                source = (BASE / file).read_text(encoding="utf8")
+                task["input"] += f"\n--- {file} ---\n{source}"
+        payloads[name] = batch.prepare(tasks, "gpt-6.3-astra")
+        print(name, len(tasks), len(payloads[name]), "bytes")
+    root.mkdir(parents=True)
+    checks = {}
+    for name, data in payloads.items():
+        (root / name).mkdir()
+        (root / name / "input.jsonl").write_bytes(data)
+        checks[name] = hashlib.sha256(data).hexdigest()
+    (root / "manifest.json").write_text(json.dumps(checks))
+
+
+def folders(root):
+    paths = []
+    for name, digest in json.loads((root / "manifest.json").read_bytes()).items():
+        if not re.fullmatch("[0-9]{2,4}", name):
+            raise ValueError(name)
+        path = root / name
+        if hashlib.sha256((path / "input.jsonl").read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Modified input: {path}")
+        paths.append(path)
+    return paths
+
+
+def submit(root):
+    if not os.getenv("OPENAI_API_KEY"):
+        raise SystemExit("Set OPENAI_API_KEY")
+    for path in folders(root):
+        if (path / "job").exists():
+            continue
+        if (path / "attempt").exists():
+            raise SystemExit(f"Check dashboard before retry: {path}")
+        print(path, flush=True)
+        batch.submit(path)
+
+
+def poll(path, download=False):
+    if not (path / "job").exists():
+        print(path, "check dashboard" if (path / "attempt").exists() else "not submitted")
+        return False
+    job = batch.api("batches/" + (path / "job").read_text().strip())
+    if job["input_file_id"] != (path / "upload").read_text().strip():
+        raise ValueError(f"Upload mismatch: {path}")
+    print(path, job["status"], job.get("request_counts"), flush=True)
+    if not download or job["status"] not in END:
+        return False
+    for kind in ("output", "error"):
+        fid = job.get(kind + "_file_id")
+        data = batch.api(f"files/{fid}/content") if fid else b""
+        (path / (kind + ".jsonl")).write_bytes(data)
+    batch.report(path)
+    if batch.verify(path):
+        print(path, "review failures", job.get("errors"))
+    return True
+
+
+def wait(root):
+    paths = folders(root)
+    if not all((p / "job").exists() for p in paths):
+        raise SystemExit("Finish submission first")
+    pending = paths[:]
+    while pending:
+        for path in pending.copy():
+            if poll(path, True):
+                pending.remove(path)
+        if pending:
+            time.sleep(30)
+    archive = root.parent / (root.name + ".zip")
+    with ZipFile(archive, "x", ZIP_DEFLATED) as z:
+        for path in paths:
+            for name in ("input.jsonl", "output.jsonl", "error.jsonl"):
+                z.write(path / name, path.name + "/" + name)
+    print(archive)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("action", choices=["prepare", "submit", "status", "wait"])
+    p.add_argument("root", type=Path)
+    p.add_argument("--plan", type=Path, default=BASE / "plans/phase2.json")
+    p.add_argument("--confirm", action="store_true")
+    args = p.parse_args()
+    if args.action == "prepare":
+        prepare(args.plan, args.root)
+    elif args.action == "submit":
+        if not args.confirm:
+            p.error("Paid submission requires --confirm")
+        submit(args.root)
+    elif args.action == "status":
+        for folder in sorted(args.root.rglob("input.jsonl")):
+            poll(folder.parent)
+    else:
+        wait(args.root)
