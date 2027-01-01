@@ -13,7 +13,7 @@ uv run batch.py prepare runs/demo examples/recipes.json --model mock
 
 ## 実行
 
-環境変数 OPENAI_API_KEY を設定してください。.env は自動で読み込みません。MODEL_NAME は利用可能な [Batch 対応モデル](https://developers.openai.com/api/docs/guides/batch) に置き換えます。prepare は新規ディレクトリを要求します。出力上限は各リクエスト2048トークンです。
+環境変数 OPENAI_API_KEY を設定してください。.env は自動で読み込みません。MODEL_NAME は利用可能な [Batch 対応モデル](https://developers.openai.com/api/docs/guides/batch) に置き換えます。prepare は新規ディレクトリを要求します。出力上限は既定で各リクエスト2048トークンです。タスクの max_output_tokens で変更できます。
 
 ```sh
 uv run batch.py prepare runs/01 examples/recipes.json --model MODEL_NAME
@@ -46,7 +46,7 @@ Java 17 と Forge 47.x の公式マッピングを対象に、独立したクラ
     uv run batch.py report runs/02
     uv run batch.py java runs/02
 
-report は応答の成否と output.jsonl 内の利用量を集計します。GPT-5.4 mini のみ標準 Batch 単価（100万トークンあたり入力 $0.375、キャッシュ入力 $0.0375、出力 $2.25）による概算を表示します。[料金表](https://developers.openai.com/api/docs/pricing)を参照してください。
+report は応答の成否と output.jsonl 内の利用量を集計します。GPT-5.4 mini、GPT-6 Luna、GPT-6.3 Astra は短い入力の通常 Batch 単価で概算します。キャッシュ書き込みや追加料金は計算外です。[料金表](https://developers.openai.com/api/docs/pricing)を参照してください。
 
 java はパッケージ名・クラス名とコードフェンスの有無を簡易確認し、runs/02/review にソースを書き出します。既存ディレクトリは上書きしません。コンパイルや安全性の確認は別途必要です。生成物は実行前にレビューしてください。
 
@@ -55,3 +55,21 @@ API 失敗・欠落分のみ別モデル向けに再準備する例（送信な�
     uv run batch.py repair runs/02 runs/02-retry --model gpt-6.3-astra
 
 形式エラーやコンパイル失敗を比較する場合は examples/forge.json から対象 ID だけを別の配列にコピーし、prepare で新規実行を作成してください。
+
+## Batch 04 複数ファイルとレシピの統合実験
+
+prepare はローカルで2組の入力を作ります。Astra は3クラスを1リクエスト（出力上限6144）、Luna は雪と氷塊のレンガ・ハーフ・階段を6リクエスト（各1024）で生成します。各 submit は個別に課金対象です。
+
+    uv run forge04.py prepare runs/04
+    uv run batch.py submit runs/04/java --confirm
+    uv run batch.py submit runs/04/recipes --confirm
+    uv run batch.py status runs/04/java
+    uv run batch.py status runs/04/recipes
+
+両方の完了後に回収します。
+
+    uv run batch.py collect runs/04/java
+    uv run batch.py collect runs/04/recipes
+    uv run forge04.py check runs/04
+
+check はレシピを正解データと照合し、Java のパッケージ・クラス宣言と登録 ID の文字列表現を確認します。等価でも異なる書き方は不合格になり得ます。合格時のみ review に書き出します。コンパイルや実行はしません。単独で起動できる Mod にはメタデータやアセットが別途必要です。

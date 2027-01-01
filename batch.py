@@ -38,7 +38,7 @@ def prepare(tasks, model):
         if not isinstance(t["input"], str) or not t["input"].strip():
             raise ValueError(key)
         rows[key] = dict(custom_id=key, method="POST", url=ENDPOINT,
-                         body=dict(model=model, input=t["input"], max_output_tokens=2048))
+                         body=dict(model=model, input=t["input"], max_output_tokens=t.get("max_output_tokens", 2048)))
     if not rows:
         raise ValueError("empty tasks")
     return encode(rows.values())
@@ -92,8 +92,13 @@ def report(run):
         counts[2] += (usage.get("input_tokens_details") or {}).get("cached_tokens", 0)
     for model, (inp, out, cached) in totals.items():
         print(f"{model}: input={inp} cached={cached} output={out} total={inp+out}")
-        if model in {"gpt-5.4-mini", "gpt-5.4-mini-2026-03-17"}:
-            usd = ((inp-cached)*0.375 + cached*0.0375 + out*2.25)/1_000_000
+        rates = {"gpt-5.4-mini": (0.375, 0.0375, 2.25),
+                 "gpt-6-luna": (0.05, 0.005, 0.25),
+                 "gpt-6.3-astra": (4, 0.2, 20)}
+        name = re.sub(r"-\d{4}-\d{2}-\d{2}$", "", model)
+        if name in rates:
+            fresh, hit, generated = rates[name]
+            usd = ((inp-cached)*fresh + cached*hit + out*generated)/1_000_000
             print(f"Estimated batch USD {usd:.9f}")
     return totals
 

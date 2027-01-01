@@ -64,3 +64,31 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(list((self.run_dir / "review").glob("*.java"))), 10)
         with self.assertRaises(FileExistsError):
             batch.export_java(self.run_dir)
+
+    def test_forge04(self):
+        import forge04
+        root = self.run_dir / "04"
+        forge04.prepare(root)
+        recipes = dict(forge04.recipes())
+        self.assertEqual(len(recipes), 6)
+        regs = "".join(f'r.register("{k}", value);' for k in recipes)
+        module = {k: "package experiment; public class " + k + " {" + regs + "}"
+                  for k in forge04.CLASSES}
+        forge04.validate(module, recipes)
+        for name, answers in [("java", {"module": module}), ("recipes", recipes)]:
+            folder = root / name
+            rows = []
+            for key, value in answers.items():
+                msg = dict(type="message", content=[dict(type="output_text", text=json.dumps(value))])
+                body = dict(status="completed", output=[msg])
+                rows.append(dict(custom_id=key, response=dict(status_code=200, body=body)))
+            (folder / "output.jsonl").write_bytes(batch.encode(rows))
+            (folder / "error.jsonl").touch()
+        forge04.check(root)
+        self.assertEqual(len(list((root / "review").rglob("*.java"))), 3)
+        module["BrickItems"] = module["BrickItems"].replace("snow_bricks", "bad")
+        with self.assertRaises(ValueError):
+            forge04.validate(module, recipes)
+        recipes["snow_bricks"]["result"]["count"] = 1
+        with self.assertRaisesRegex(ValueError, "Recipe mismatch"):
+            forge04.validate(module, recipes)
