@@ -1,0 +1,10 @@
+[
+  {
+    "id": "snow",
+    "input": "Return only a JSON object for a Minecraft Java 1.20.1 shaped crafting recipe. Use a 2x2 square of minecraft:snow_block to produce 4 example:snow_bricks. Use item keys, no markdown."
+  },
+  {
+    "id": "ice",
+    "input": "Return only a JSON object for a Minecraft Java 1.20.1 shaped crafting recipe. Use a 2x2 square of minecraft:packed_ice to produce 4 example:packed_ice_bricks. Use item keys, no markdown."
+  }
+]
