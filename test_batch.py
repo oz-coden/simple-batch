@@ -92,3 +92,31 @@ class Tests(unittest.TestCase):
         recipes["snow_bricks"]["result"]["count"] = 1
         with self.assertRaisesRegex(ValueError, "Recipe mismatch"):
             forge04.validate(module, recipes)
+
+    def test_audit_handoff(self):
+        import forge08
+        root = self.run_dir / "08"
+        forge08.prepare(root)
+        for folder, count in [("terra", 5), ("astra", 1)]:
+            path = root / folder
+            rows = []
+            for line in (path / "input.jsonl").read_bytes().splitlines():
+                key = json.loads(line)["custom_id"]
+                def src(cls):
+                    return "package futurify; public class " + cls + " {}"
+                text = json.dumps({c: src(c) for c in ("Futurify", "BrickCatalog")}) if key == "core" else src(key)
+                msg = dict(type="message", content=[dict(type="output_text", text=text)])
+                body = dict(status="completed", output=[msg])
+                rows.append(dict(custom_id=key, response=dict(status_code=200, body=body)))
+            self.assertEqual(len(rows), count)
+            (path / "output.jsonl").write_bytes(batch.encode(rows[::-1]))
+            (path / "error.jsonl").touch()
+        with patch("batch.api") as api:
+            forge08.audit(root)
+            api.assert_not_called()
+        self.assertEqual(len(list((root / "review").glob("*.java"))), 7)
+        body = json.loads((root / "audit/input.jsonl").read_bytes())["body"]
+        self.assertEqual(body["model"], "gpt-6.3-astra")
+        self.assertIn("public class SnowBricks", body["input"])
+        with self.assertRaises(FileExistsError):
+            forge08.audit(root)

@@ -94,6 +94,8 @@ def report(run):
         print(f"{model}: input={inp} cached={cached} output={out} total={inp+out}")
         rates = {"gpt-5.4-mini": (0.375, 0.0375, 2.25),
                  "gpt-6-luna": (0.05, 0.005, 0.25),
+                 "gpt-6.1-terra": (0.5, 0.025, 2.5),
+                 "gpt-6.2-sol": (1, 0.05, 5),
                  "gpt-6.3-astra": (4, 0.2, 20)}
         name = re.sub(r"-\d{4}-\d{2}-\d{2}$", "", model)
         if name in rates:
