@@ -140,3 +140,12 @@ class Tests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             with batch.staged_zip(archive):
                 pass
+
+    def test_report_write_premium(self):
+        details = dict(cache_write_tokens=3395, cache_write_tokens_details=dict(ttl_30m_tokens=3395))
+        usage = dict(input_tokens=3398, output_tokens=5030, input_tokens_details=details)
+        body = dict(model="gpt-6.3-astra", usage=usage)
+        (self.run_dir / "output.jsonl").write_bytes(batch.encode([dict(response=dict(body=body))]))
+        with patch("builtins.print") as show:
+            batch.report(self.run_dir)
+            show.assert_any_call("Estimated batch USD 0.1175870000")

@@ -1,5 +1,6 @@
 """Small file-based OpenAI Responses batch runner."""
 import argparse
+import pricing
 import hashlib
 import tempfile
 from contextlib import contextmanager
@@ -102,6 +103,7 @@ def verify(run):
 
 def report(run):
     totals = {}
+    estimates = {}
     for line in (run / "output.jsonl").read_bytes().splitlines():
         body = (json.loads(line).get("response") or {}).get("body") or {}
         usage = body.get("usage")
@@ -112,18 +114,19 @@ def report(run):
         counts[0] += usage["input_tokens"]
         counts[1] += usage["output_tokens"]
         counts[2] += (usage.get("input_tokens_details") or {}).get("cached_tokens", 0)
+        try:
+            cost = pricing.estimate(model, usage)
+        except (KeyError, ValueError):
+            estimates[model] = None
+        else:
+            if estimates.get(model, 0) is not None:
+                estimates[model] = estimates.get(model, 0) + cost
     for model, (inp, out, cached) in totals.items():
         print(f"{model}: input={inp} cached={cached} output={out} total={inp+out}")
-        rates = {"gpt-5.4-mini": (0.375, 0.0375, 2.25),
-                 "gpt-6-luna": (0.05, 0.005, 0.25),
-                 "gpt-6.1-terra": (0.5, 0.025, 2.5),
-                 "gpt-6.2-sol": (1, 0.05, 5),
-                 "gpt-6.3-astra": (4, 0.2, 20)}
-        name = re.sub(r"-\d{4}-\d{2}-\d{2}$", "", model)
-        if name in rates:
-            fresh, hit, generated = rates[name]
-            usd = ((inp-cached)*fresh + cached*hit + out*generated)/1_000_000
-            print(f"Estimated batch USD {usd:.9f}")
+        if estimates[model] is None:
+            print("Estimate unavailable: unknown model or inconsistent token details")
+        else:
+            print(f"Estimated batch USD {estimates[model]:.10f}")
     return totals
 
 
