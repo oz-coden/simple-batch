@@ -46,7 +46,7 @@ vanilla base default state. Do not register the vanilla base. No overrides."""
                       "with properties copied from the corresponding Blocks constant: " + json.dumps(CHISELED)))
     write(root / "blocks", tasks, "gpt-6.1-terra")
     ids = [name for _, name, _ in recipes()]
-    spec = """Java 17 Forge 47.3.0 Minecraft 1.20.1 official mappings. Package futurify.
+    spec = """Java 17 Forge 47.3.0 Minecraft 1.20.1 official mappings. Package com.oz_coden.anachronism.
 Return only a JSON object mapping exactly BuildingTab and BuildingLoot to complete
 Java source strings. No markdown. No other project classes. BuildingTab exposes
 public static void add(BuildCreativeModeTabContentsEvent event, List<Block> blocks)
@@ -72,11 +72,11 @@ gpt-6.1-terra .5/.025/2.5/.625/1.25; gpt-6-luna .05/.005/.25/.0625/.125;
 gpt-5.4-mini .375/.0375/2.25/no writes. Test Astra 3398 input with 3395
 30m writes and 5030 output = 0.117587 USD, mixed TTLs, cached hits, invalid data."""
     write(root / "tooling", [dict(id="pricing", input=spec, max_output_tokens=6144)], "gpt-6.3-astra")
-    dest = root / "data/futurify/recipes"
+    dest = root / "data/anachronism/recipes"
     dest.mkdir(parents=True)
     for src, name, count in recipes():
         recipe = dict(type="minecraft:stonecutting", ingredient={"item": "minecraft:" + src},
-                      result="futurify:" + name, count=count)
+                      result="anachronism:" + name, count=count)
         (dest / (name + "_from_stonecutting.json")).write_text(json.dumps(recipe, indent=2))
     print("29 stonecutting recipes prepared. Review the three input.jsonl files before submitting.")
 
@@ -129,8 +129,9 @@ def wait(root):
         for group in GROUPS:
             for file in ("input.jsonl", "output.jsonl", "error.jsonl"):
                 z.write(root / group / file, group + "/" + file)
-        for path in (root / "data/futurify/recipes").glob("*_from_stonecutting.json"):
-            z.write(path, path.relative_to(root))
+        for namespace in ("anachronism", "futurify"):
+            for path in (root / "data" / namespace / "recipes").glob("*_from_stonecutting.json"):
+                z.write(path, path.relative_to(root))
     print(archive)
     if failed:
         raise SystemExit("Failed groups: " + ", ".join(failed))

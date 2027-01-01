@@ -20,6 +20,7 @@ class RunTests(unittest.TestCase):
         paths = list(self.root.rglob("*_from_stonecutting.json"))
         self.assertEqual(len(paths), 29)
         recipes = [json.loads(p.read_bytes()) for p in paths]
+        self.assertTrue(all(r["result"].startswith("anachronism:") for r in recipes))
         self.assertEqual(len({r["result"] for r in recipes}), 29)
         self.assertEqual(sum(r["count"] == 2 for r in recipes), 7)
         self.assertTrue(all(r["ingredient"]["item"].startswith("minecraft:") for r in recipes))

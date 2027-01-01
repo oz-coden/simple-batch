@@ -103,8 +103,8 @@ class Tests(unittest.TestCase):
             for line in (path / "input.jsonl").read_bytes().splitlines():
                 key = json.loads(line)["custom_id"]
                 def src(cls):
-                    return "package futurify; public class " + cls + " {}"
-                text = json.dumps({c: src(c) for c in ("Futurify", "BrickCatalog")}) if key == "core" else src(key)
+                    return "package com.oz_coden.anachronism; public class " + cls + " {}"
+                text = json.dumps({c: src(c) for c in ("Anachronism", "BrickCatalog")}) if key == "core" else src(key)
                 msg = dict(type="message", content=[dict(type="output_text", text=text)])
                 body = dict(status="completed", output=[msg])
                 rows.append(dict(custom_id=key, response=dict(status_code=200, body=body)))

@@ -13,8 +13,8 @@ FAMILIES = {
     "PolishedTuff": ("polished_tuff", "polished_tuff", "TUFF"),
     "TuffBricks": ("tuff_bricks", "tuff_brick", "TUFF"),
 }
-CONTRACT = """Java 17, Minecraft 1.20.1 Forge 47.3.0 official mappings. Package futurify.
-One public class per file. Mod ID futurify. Family classes expose public static void
+CONTRACT = """Java 17, Minecraft 1.20.1 Forge 47.3.0 official mappings. Package com.oz_coden.anachronism.
+One public class per file. Mod ID anachronism. Family classes expose public static void
 register(BrickCatalog c). BrickCatalog has these public instance methods:
 RegistryObject<Block> add(String path, Supplier<Block> factory);
 void bind(IEventBus bus). Use net.minecraftforge.registries.RegistryObject.
@@ -40,11 +40,11 @@ Use the Forge lazy StairBlock constructor referencing the full block's default s
 No additional behavior, no eager RegistryObject.get()."""
         tasks.append(dict(id=cls, input=prompt, max_output_tokens=4096))
     core = CONTRACT + """
-Return exactly one JSON object with keys BrickCatalog and Futurify and complete Java
+Return exactly one JSON object with keys BrickCatalog and Anachronism and complete Java
 source strings as values. No Markdown. BrickCatalog owns DeferredRegisters for Block
 and Item. add registers the block and a matching BlockItem lazily, rejects duplicate
 paths and registration after bind. bind attaches both registers once, rejects repeats.
-Futurify is the @Mod entry point, creates a catalog, calls each family register once
+Anachronism is the @Mod entry point, creates a catalog, calls each family register once
 before binding to the mod event bus. Family classes: """ + ", ".join(FAMILIES)
     root.mkdir(parents=True)
     write(root / "terra", tasks, "gpt-6.1-terra")
@@ -61,11 +61,14 @@ def read(folder):
 def audit(root):
     sources = read(root / "terra")
     core = json.loads(read(root / "astra")["core"])
-    if set(sources) != set(FAMILIES) or set(core) != {"BrickCatalog", "Futurify"}:
+    legacy = "Futurify" in core
+    entry = "Futurify" if legacy else "Anachronism"
+    package = "futurify" if legacy else "com.oz_coden.anachronism"
+    if set(sources) != set(FAMILIES) or set(core) != {"BrickCatalog", entry}:
         raise ValueError("Unexpected class set")
     sources.update(core)
     for cls, src in sources.items():
-        if not (re.search(r'\bpackage\s+futurify\s*;', src)
+        if not (re.search(r'\bpackage\s+' + re.escape(package) + r'\s*;', src)
                 and re.search(r'\bpublic\s+(?:final\s+)?class\s+' + cls + r'\b', src)):
             raise ValueError(f"Invalid header: {cls}")
     for cls, (full, stem, _) in FAMILIES.items():
