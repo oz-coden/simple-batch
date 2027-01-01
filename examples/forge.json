@@ -1,0 +1,42 @@
+[
+  {
+    "id": "SnowBrickBlock",
+    "input": "Java 17, Minecraft Java 1.20.1, Forge 47.x, official Mojang mappings. Return ONLY the complete plain Java source for one public class SnowBrickBlock in package experiment, including imports. No Markdown. Extend Block. Public no-arg constructor copying Blocks.SNOW_BLOCK properties, strength 1.5f, use snow sound. Independent compile fixture; no other project classes, no client dependencies, no filesystem, network, reflection, processes or extra libraries. Use 1.20.1 APIs, not newer ones."
+  },
+  {
+    "id": "PackedIceBrickBlock",
+    "input": "Java 17, Minecraft Java 1.20.1, Forge 47.x, official Mojang mappings. Return ONLY the complete plain Java source for one public class PackedIceBrickBlock in package experiment, including imports. No Markdown. Extend Block. Public no-arg constructor copying Blocks.PACKED_ICE properties; retain slipperiness and set strength 2.0f. Independent compile fixture; no other project classes, no client dependencies, no filesystem, network, reflection, processes or extra libraries. Use 1.20.1 APIs, not newer ones."
+  },
+  {
+    "id": "CalciteSlab",
+    "input": "Java 17, Minecraft Java 1.20.1, Forge 47.x, official Mojang mappings. Return ONLY the complete plain Java source for one public class CalciteSlab in package experiment, including imports. No Markdown. Extend SlabBlock. Public no-arg constructor copying Blocks.CALCITE properties. Preserve built-in waterlogging. Independent compile fixture; no other project classes, no client dependencies, no filesystem, network, reflection, processes or extra libraries. Use 1.20.1 APIs, not newer ones."
+  },
+  {
+    "id": "TuffWall",
+    "input": "Java 17, Minecraft Java 1.20.1, Forge 47.x, official Mojang mappings. Return ONLY the complete plain Java source for one public class TuffWall in package experiment, including imports. No Markdown. Extend WallBlock. Public no-arg constructor copying Blocks.TUFF properties. Preserve connection logic. Independent compile fixture; no other project classes, no client dependencies, no filesystem, network, reflection, processes or extra libraries. Use 1.20.1 APIs, not newer ones."
+  },
+  {
+    "id": "TuffStairs",
+    "input": "Java 17, Minecraft Java 1.20.1, Forge 47.x, official Mojang mappings. Return ONLY the complete plain Java source for one public class TuffStairs in package experiment, including imports. No Markdown. Extend StairBlock. Public constructor accepting Supplier<BlockState> base. Use Forge's lazy constructor and copy Blocks.TUFF properties without eagerly resolving base. Independent compile fixture; no other project classes, no client dependencies, no filesystem, network, reflection, processes or extra libraries. Use 1.20.1 APIs, not newer ones."
+  },
+  {
+    "id": "BrickRegistry",
+    "input": "Java 17, Minecraft Java 1.20.1, Forge 47.x, official Mojang mappings. Return ONLY the complete plain Java source for one public class BrickRegistry in package experiment, including imports. No Markdown. Provide static final DeferredRegister<Block> BLOCKS and DeferredRegister<Item> ITEMS under namespace example. Register snow_bricks and packed_ice_bricks as plain Block with respective vanilla properties plus matching BlockItems. Expose public static void register(IEventBus bus). Independent compile fixture; no other project classes, no client dependencies, no filesystem, network, reflection, processes or extra libraries. Use 1.20.1 APIs, not newer ones."
+  },
+  {
+    "id": "BrickTab",
+    "input": "Java 17, Minecraft Java 1.20.1, Forge 47.x, official Mojang mappings. Return ONLY the complete plain Java source for one public class BrickTab in package experiment, including imports. No Markdown. Provide public static void add(BuildCreativeModeTabContentsEvent event, Supplier<Item> snow, Supplier<Item> ice). Append both in order only in CreativeModeTabs.BUILDING_BLOCKS. Do not register event handlers. Independent compile fixture; no other project classes, no client dependencies, no filesystem, network, reflection, processes or extra libraries. Use 1.20.1 APIs, not newer ones."
+  },
+  {
+    "id": "BrickDrops",
+    "input": "Java 17, Minecraft Java 1.20.1, Forge 47.x, official Mojang mappings. Return ONLY the complete plain Java source for one public class BrickDrops in package experiment, including imports. No Markdown. Extend BlockLootSubProvider. Public constructor accepting Collection<Block> blocks; copy collection defensively, use no explosion-resistant exclusions and all vanilla feature flags. Override getKnownBlocks and generate self drops for those blocks only. Independent compile fixture; no other project classes, no client dependencies, no filesystem, network, reflection, processes or extra libraries. Use 1.20.1 APIs, not newer ones."
+  },
+  {
+    "id": "BrickRecipes",
+    "input": "Java 17, Minecraft Java 1.20.1, Forge 47.x, official Mojang mappings. Return ONLY the complete plain Java source for one public class BrickRecipes in package experiment, including imports. No Markdown. Extend RecipeProvider. Public constructor accepting PackOutput and two ItemLike outputs snow and ice. Override buildRecipes to generate two 2x2 shaped recipes producing 4 of each output from snow blocks and packed ice respectively, each unlocked by the corresponding input. Use unique explicit example namespace ids. Independent compile fixture; no other project classes, no client dependencies, no filesystem, network, reflection, processes or extra libraries. Use 1.20.1 APIs, not newer ones."
+  },
+  {
+    "id": "CalciteCuts",
+    "input": "Java 17, Minecraft Java 1.20.1, Forge 47.x, official Mojang mappings. Return ONLY the complete plain Java source for one public class CalciteCuts in package experiment, including imports. No Markdown. Provide public static void build(Consumer<FinishedRecipe> sink, ItemLike slab, ItemLike stairs, ItemLike wall). Generate stonecutting recipes from vanilla calcite yielding 2 slabs, 1 stair and 1 wall respectively, with distinct explicit example namespace ids and inventory unlock criteria. Independent compile fixture; no other project classes, no client dependencies, no filesystem, network, reflection, processes or extra libraries. Use 1.20.1 APIs, not newer ones."
+  }
+]

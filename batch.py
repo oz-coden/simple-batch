@@ -78,10 +78,52 @@ def verify(run):
     return [expected[k] for k in failed]
 
 
+def report(run):
+    totals = {}
+    for line in (run / "output.jsonl").read_bytes().splitlines():
+        body = (json.loads(line).get("response") or {}).get("body") or {}
+        usage = body.get("usage")
+        if not usage:
+            continue
+        model = body.get("model", "unknown")
+        counts = totals.setdefault(model, [0, 0, 0])
+        counts[0] += usage["input_tokens"]
+        counts[1] += usage["output_tokens"]
+        counts[2] += (usage.get("input_tokens_details") or {}).get("cached_tokens", 0)
+    for model, (inp, out, cached) in totals.items():
+        print(f"{model}: input={inp} cached={cached} output={out} total={inp+out}")
+        if model in {"gpt-5.4-mini", "gpt-5.4-mini-2026-03-17"}:
+            usd = ((inp-cached)*0.375 + cached*0.0375 + out*2.25)/1_000_000
+            print(f"Estimated batch USD {usd:.9f}")
+    return totals
+
+
+def export_java(run):
+    failed = verify(run)
+    results = json.loads((run / "results.json").read_bytes())
+    dest = run / "review"
+    dest.mkdir()
+    for key, source in results.items():
+        if not source:
+            continue
+        if (not re.fullmatch("[A-Z][a-zA-Z0-9]*", key)
+                or key.upper() in {"CON", "PRN", "AUX", "NUL"}
+                or re.fullmatch("(COM|LPT)[0-9]", key.upper())
+                or not re.search(r"(?m)^package\s+experiment\s*;", source)
+                or not re.search(r"\bpublic\s+(?:final\s+)?class\s+" + key + r"\b", source)
+                or chr(96)*3 in source):
+            print("Check format:", key)
+            failed.append({"custom_id": key})
+            continue
+        with (dest / (key + ".java")).open("x", encoding="utf8") as file:
+            file.write(source)
+    return failed
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
-    for cmd in ("prepare", "submit", "status", "collect", "verify", "repair"):
+    for cmd in ("prepare", "submit", "status", "collect", "verify", "repair", "report", "java"):
         s = sub.add_parser(cmd)
         s.add_argument("run", type=Path)
         if cmd == "prepare":
@@ -91,12 +133,20 @@ def main():
             s.add_argument("--confirm", required=True, action="store_true")
         if cmd == "repair":
             s.add_argument("destination", type=Path)
+            s.add_argument("--model")
     a = p.parse_args()
     run = a.run
     if a.cmd == "prepare":
         data = prepare(json.loads(a.tasks.read_bytes()), a.model)
         run.mkdir(parents=True)
         (run / "input.jsonl").write_bytes(data)
+    elif a.cmd == "report":
+        report(run)
+        if verify(run):
+            raise SystemExit(1)
+    elif a.cmd == "java":
+        if export_java(run):
+            raise SystemExit(1)
     elif a.cmd == "submit":
         if not os.getenv("OPENAI_API_KEY"):
             p.error("set OPENAI_API_KEY")
@@ -116,6 +166,9 @@ def main():
     else:
         failed = verify(run)
         if failed and a.cmd == "repair":
+            if a.model:
+                for row in failed:
+                    row["body"]["model"] = a.model
             a.destination.mkdir(parents=True)
             (a.destination / "input.jsonl").write_bytes(encode(failed))
         elif failed:

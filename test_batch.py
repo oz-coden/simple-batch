@@ -45,3 +45,22 @@ class Tests(unittest.TestCase):
         err.write_bytes(batch.encode([result("ice")]))
         with self.assertRaises(ValueError):
             batch.verify(self.run_dir)
+
+    def test_java(self):
+        tasks = json.loads(Path("examples/forge.json").read_bytes())
+        self.assertEqual(len(tasks), 10)
+        (self.run_dir / "input.jsonl").write_bytes(batch.prepare(tasks, "mock"))
+        rows = []
+        for t in tasks:
+            text = "package experiment; public class " + t["id"] + " {}"
+            message = dict(type="message", content=[dict(type="output_text", text=text)])
+            body = dict(status="completed", output=[message], model="mock",
+                        usage=dict(input_tokens=1, output_tokens=2))
+            rows.append(dict(custom_id=t["id"], response=dict(status_code=200, body=body)))
+        (self.run_dir / "output.jsonl").write_bytes(batch.encode(rows))
+        (self.run_dir / "error.jsonl").write_bytes(b"")
+        self.assertEqual(batch.report(self.run_dir)["mock"], [10, 20, 0])
+        self.assertEqual(batch.export_java(self.run_dir), [])
+        self.assertEqual(len(list((self.run_dir / "review").glob("*.java"))), 10)
+        with self.assertRaises(FileExistsError):
+            batch.export_java(self.run_dir)
