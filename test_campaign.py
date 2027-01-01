@@ -63,3 +63,23 @@ class CampaignTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "Failed groups"):
                 c.wait(self.root)
         self.assertTrue(self.root.with_suffix(".zip").exists())
+
+    def test_embedded_sources(self):
+        plan = self.root / "compact.json"
+        root = self.root / "next"
+        plan.write_text(json.dumps({"_sources": {"src/A.java": "内容", "B": "skip"},
+            "36": [{"id":"demo", "input":"inspect", "include":["src/A.java"]}]}))
+        c.prepare(plan, root)
+        row = json.loads((root / "36/input.jsonl").read_bytes())
+        self.assertEqual(row["body"]["input"], "inspect\n--- src/A.java ---\n内容")
+        self.assertNotIn("include", row["body"])
+
+    def test_invalid_embedded_references(self):
+        plan = self.root / "bad.json"
+        root = self.root / "next"
+        for refs in [["batch.py"], ["A","A"], "A", [None]]:
+            plan.write_text(json.dumps({"_sources":{"A":"test"},
+                "36":[{"id":"bad", "input":"inspect", "include":refs}]}))
+            with self.assertRaises(ValueError):
+                c.prepare(plan, root)
+            self.assertFalse(root.exists())
