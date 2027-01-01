@@ -54,3 +54,12 @@ class CampaignTests(unittest.TestCase):
         with patch("batch.api") as api, self.assertRaises(SystemExit):
             c.submit(self.root)
         api.assert_not_called()
+
+    def test_failed_group_preserves_bundle(self):
+        for folder in c.folders(self.root):
+            (folder / "job").write_text("batch")
+            (folder / "upload").write_text("f")
+        with patch("batch.api", return_value=dict(status="failed", input_file_id="f")):
+            with self.assertRaisesRegex(SystemExit, "Failed groups"):
+                c.wait(self.root)
+        self.assertTrue(self.root.with_suffix(".zip").exists())

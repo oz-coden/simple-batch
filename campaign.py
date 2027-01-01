@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import re
 import time
-from zipfile import ZipFile, ZIP_DEFLATED
 
 import batch
 
@@ -76,8 +75,9 @@ def poll(path, download=False):
         data = batch.api(f"files/{fid}/content") if fid else b""
         (path / (kind + ".jsonl")).write_bytes(data)
     batch.report(path)
-    if batch.verify(path):
+    if batch.verify(path) or job["status"] != "completed":
         print(path, "review failures", job.get("errors"))
+        return "failed"
     return True
 
 
@@ -86,18 +86,24 @@ def wait(root):
     if not all((p / "job").exists() for p in paths):
         raise SystemExit("Finish submission first")
     pending = paths[:]
+    failed = []
     while pending:
         for path in pending.copy():
-            if poll(path, True):
+            result = poll(path, True)
+            if result == "failed":
+                failed.append(path.name)
+            if result:
                 pending.remove(path)
         if pending:
             time.sleep(30)
     archive = root.parent / (root.name + ".zip")
-    with ZipFile(archive, "x", ZIP_DEFLATED) as z:
+    with batch.staged_zip(archive) as z:
         for path in paths:
             for name in ("input.jsonl", "output.jsonl", "error.jsonl"):
                 z.write(path / name, path.name + "/" + name)
     print(archive)
+    if failed:
+        raise SystemExit("Failed groups: " + ", ".join(failed))
 
 
 if __name__ == "__main__":

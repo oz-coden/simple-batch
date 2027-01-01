@@ -1,5 +1,9 @@
 """Small file-based OpenAI Responses batch runner."""
 import argparse
+import hashlib
+import tempfile
+from contextlib import contextmanager
+from zipfile import ZipFile, ZIP_DEFLATED
 import json
 import os
 import re
@@ -44,10 +48,24 @@ def prepare(tasks, model):
     return encode(rows.values())
 
 
+@contextmanager
+def staged_zip(destination):
+    # Publish only a closed archive, without overwriting existing files.
+    with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
+        path = Path(tmp) / "archive.zip"
+        with ZipFile(path, "x", ZIP_DEFLATED) as z:
+            yield z
+        if os.name == "nt":
+            os.rename(path, destination)
+        else:
+            os.link(path, destination)
+
+
 def submit(run):
     payload = (run / "input.jsonl").read_bytes()
     with (run / "attempt").open("x") as marker:
         marker.write("Check dashboard before retrying.\n")
+    (run / "input.sha256").write_text(hashlib.sha256(payload).hexdigest())
     fid = api("files", payload)["id"]
     (run / "upload").write_text(fid)
     job = api("batches", dict(input_file_id=fid, endpoint=ENDPOINT, completion_window="24h"))
@@ -56,7 +74,11 @@ def submit(run):
 
 
 def verify(run):
-    source = [json.loads(line) for line in (run / "input.jsonl").read_bytes().splitlines()]
+    payload = (run / "input.jsonl").read_bytes()
+    stamp = run / "input.sha256"
+    if stamp.exists() and stamp.read_text().strip() != hashlib.sha256(payload).hexdigest():
+        raise ValueError(f"Input changed since submission: {run}")
+    source = [json.loads(line) for line in payload.splitlines()]
     expected = {r["custom_id"]: r for r in source}
     results = {}
     for name in ("output", "error"):

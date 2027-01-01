@@ -4,7 +4,6 @@ import json
 import os
 import time
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
 
 import batch
 from forge08 import CONTRACT, FAMILIES, PLAIN, write
@@ -107,27 +106,34 @@ def collect(folder):
         fid = job.get(kind + "_file_id")
         (folder / (kind + ".jsonl")).write_bytes(batch.api(f"files/{fid}/content") if fid else b"")
     batch.report(folder)
-    if batch.verify(folder):
+    if batch.verify(folder) or job["status"] != "completed":
         print("Incomplete; see error.jsonl and job errors", job.get("errors"))
+        return "failed"
     return True
 
 
 def wait(root):
     pending = list(GROUPS)
+    failed = []
     while pending:
         for name in pending.copy():
-            if collect(root / name):
+            result = collect(root / name)
+            if result == "failed":
+                failed.append(name)
+            if result:
                 pending.remove(name)
         if pending:
             time.sleep(30)
     archive = root.with_suffix(".zip")
-    with ZipFile(archive, "x", ZIP_DEFLATED) as z:
+    with batch.staged_zip(archive) as z:
         for group in GROUPS:
             for file in ("input.jsonl", "output.jsonl", "error.jsonl"):
                 z.write(root / group / file, group + "/" + file)
         for path in (root / "data/futurify/recipes").glob("*_from_stonecutting.json"):
             z.write(path, path.relative_to(root))
     print(archive)
+    if failed:
+        raise SystemExit("Failed groups: " + ", ".join(failed))
 
 
 if __name__ == "__main__":

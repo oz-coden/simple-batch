@@ -120,3 +120,23 @@ class Tests(unittest.TestCase):
         self.assertIn("public class SnowBricks", body["input"])
         with self.assertRaises(FileExistsError):
             forge08.audit(root)
+
+    @patch("batch.api")
+    def test_changed_prompt_same_id(self, api):
+        api.side_effect = [{"id": "f"}, {"id": "b"}]
+        batch.submit(self.run_dir)
+        (self.run_dir / "input.jsonl").write_bytes(batch.prepare(self.tasks, "different"))
+        with self.assertRaisesRegex(ValueError, "Input changed"):
+            batch.verify(self.run_dir)
+
+    def test_zip_interruption(self):
+        archive = self.run_dir / "results.zip"
+        with self.assertRaises(KeyboardInterrupt):
+            with batch.staged_zip(archive):
+                raise KeyboardInterrupt
+        self.assertFalse(archive.exists())
+        with batch.staged_zip(archive) as z:
+            z.writestr("test", "ok")
+        with self.assertRaises(FileExistsError):
+            with batch.staged_zip(archive):
+                pass
