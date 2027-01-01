@@ -16,10 +16,25 @@ END = {"completed", "failed", "expired", "cancelled"}
 
 def prepare(plan, root):
     payloads = {}
-    for name, tasks in json.loads(plan.read_bytes()).items():
+    groups = json.loads(plan.read_bytes())
+    # Shared text is embedded in the plan. Labels never resolve to local files.
+    sources = groups.pop("_sources", {})
+    if not groups or not isinstance(sources, dict) or not all(
+        isinstance(v, str) and re.fullmatch(r"[A-Za-z0-9_./-]+", k)
+        for k, v in sources.items()
+    ):
+        raise ValueError("Invalid campaign or embedded sources")
+    for name, tasks in groups.items():
         if not re.fullmatch("[0-9]{2,4}", name):
             raise ValueError(name)
         for task in tasks:
+            refs = task.pop("include", [])
+            if not isinstance(refs, list) or not all(
+                isinstance(key, str) and key in sources for key in refs
+            ) or len(set(refs)) != len(refs):
+                raise ValueError(f"Invalid source references in {task['id']}")
+            for key in refs:
+                task["input"] += f"\n--- {key} ---\n{sources[key]}"
             for file in task.pop("public_sources", []):
                 if file not in PUBLIC or (BASE / file).is_symlink():
                     raise ValueError(file)
